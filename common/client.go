@@ -1,4 +1,4 @@
-// Copyright 2021 Contributors to the Veraison project.
+// Copyright 2021-2026 Contributors to the Veraison project.
 // SPDX-License-Identifier: Apache-2.0
 
 package common
@@ -33,11 +33,18 @@ func NewClient(a auth.IAuthenticator) *Client {
 // The client will use the provided IAuthenticator for requests, if it is not
 // nil.
 func NewInsecureTLSClient(a auth.IAuthenticator) *Client {
+	return NewInsecureTLSClientWithCurves(a, nil)
+}
+
+// NewInsecureTLSClientWithCurves instantiates a new Client with a transport
+// configured to skip cert verification and use the specified TLS curve
+// preferences (defaulting to auth.DefaultHybridCurvePreferences when empty).
+func NewInsecureTLSClientWithCurves(a auth.IAuthenticator, curves []tls.CurveID) *Client {
+	tlsCfg := auth.NewTLSConfig(nil, curves)
+	tlsCfg.InsecureSkipVerify = true // nolint: gosec
+
 	transport := http.Transport{
-		TLSClientConfig: &tls.Config{
-			InsecureSkipVerify: true, // nolint: gosec
-			MinVersion:         tls.VersionTLS12,
-		},
+		TLSClientConfig: tlsCfg,
 	}
 
 	return NewClientWithTransport(a, &transport)
@@ -48,7 +55,19 @@ func NewInsecureTLSClient(a auth.IAuthenticator) *Client {
 // The client will use the provided IAuthenticator for requests, if it is not
 // nil.
 func NewTLSClient(a auth.IAuthenticator, certPaths []string) (*Client, error) {
-	transport, err := auth.NewTLSTransport(certPaths)
+	return NewTLSClientWithCurves(a, certPaths, nil)
+}
+
+// NewTLSClientWithCurves instantiates a new Client with a fixed 5s timeout and
+// transport configured with the system certificate pool, any certs provided,
+// and the specified TLS curve preferences (defaulting to
+// auth.DefaultHybridCurvePreferences when empty).
+func NewTLSClientWithCurves(
+	a auth.IAuthenticator,
+	certPaths []string,
+	curves []tls.CurveID,
+) (*Client, error) {
+	transport, err := auth.NewTLSTransportWithCurves(certPaths, curves)
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +164,7 @@ func (c Client) newRequest(method, uri string, body io.Reader) (*http.Request, e
 func (c Client) send(req *http.Request) (*http.Response, error) {
 	hc := &c.HTTPClient
 
-	res, err := hc.Do(req)
+	res, err := hc.Do(req) // nolint: gosec // HTTP client sends caller-configured URI
 	if err != nil {
 		return nil, err
 	}
