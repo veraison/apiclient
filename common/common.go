@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// TODO(tho) make these two configurable
+// Default session polling settings. Override these on individual clients.
 const (
 	PollPeriod  = 1 * time.Second
 	MaxAttempts = 2

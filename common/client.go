@@ -20,6 +20,25 @@ import (
 type Client struct {
 	HTTPClient http.Client
 	Auth       auth.IAuthenticator
+	// PollPeriod controls the delay between consecutive session polls.
+	// A non-positive value uses the package default.
+	PollPeriod time.Duration
+	// MaxAttempts includes the initial submission. Set it to 1 to disable
+	// polling. A non-positive value uses the package default.
+	MaxAttempts int
+}
+
+// PollingSettings returns the effective polling interval and attempt limit
+// without modifying the client.
+func (c *Client) PollingSettings() (period time.Duration, attempts int) {
+	period, attempts = c.PollPeriod, c.MaxAttempts
+	if period <= 0 {
+		period = PollPeriod
+	}
+	if attempts <= 0 {
+		attempts = MaxAttempts
+	}
+	return period, attempts
 }
 
 // NewClient instantiates a new Client with a fixed 5s timeout. The client will

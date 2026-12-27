@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -966,4 +968,26 @@ func TestStaticEvidenceBuilder_BuildEvidence_fail_media_type_not_accepted(t *tes
 	_, _, err := seb.BuildEvidence(testNonce, []string{"application/other-media-type"})
 
 	assert.ErrorContains(t, err, "no match for application/my-evidence-media-type")
+}
+
+func TestCustomPollingSettings(t *testing.T) {
+	var calls atomic.Int32
+	client, teardown := common.NewTestingHTTPClient(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		body := `{"status":"processing"}`
+		if calls.Add(1) == 2 {
+			body = `{"status":"complete","result":{"ok":true}}`
+		}
+		_, err := w.Write([]byte(body))
+		assert.NoError(t, err)
+	}))
+	defer teardown()
+	client.MaxAttempts = 3
+	client.PollPeriod = time.Millisecond
+
+	cfg := ChallengeResponseConfig{Client: client}
+	result, err := cfg.pollForAttestationResult(testSessionURI)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"ok":true}`, string(result))
+	assert.Equal(t, int32(2), calls.Load())
 }
