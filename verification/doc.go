@@ -5,6 +5,11 @@
 Package apiclient/verification implements the interaction model described in
 https://github.com/veraison/veraison/tree/main/docs/api/challenge-response
 
+For asynchronous sessions, set PollPeriod and MaxAttempts on the common.Client
+before supplying it to the configuration. MaxAttempts includes the initial
+submission (default 2); the first poll is immediate and subsequent polls are
+separated by PollPeriod (default one second).
+
 # Challenge-Response, atomic operation
 
 Using this mode of operation the whole API client exchange is handled

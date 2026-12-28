@@ -415,7 +415,8 @@ func (cfg ChallengeResponseConfig) challengeResponse(
 func (cfg ChallengeResponseConfig) pollForAttestationResult(uri string) ([]byte, error) {
 	client := &cfg.Client.HTTPClient
 
-	for attempt := 1; attempt < common.MaxAttempts; attempt++ {
+	period, maxAttempts := cfg.Client.PollingSettings()
+	for attempt := 1; attempt < maxAttempts; attempt++ {
 		res, err := client.Get(uri)
 		if err != nil {
 			return nil, fmt.Errorf("session resource fetch failed: %w", err)
@@ -438,7 +439,9 @@ func (cfg ChallengeResponseConfig) pollForAttestationResult(uri string) ([]byte,
 		case common.APIStatusFailed:
 			return nil, errors.New("session resource in failed state")
 		case common.APIStatusProcessing:
-			time.Sleep(common.PollPeriod)
+			if attempt+1 < maxAttempts {
+				time.Sleep(period)
+			}
 		default:
 			return nil, fmt.Errorf("session resource in unexpected state: %s", j.Status)
 		}

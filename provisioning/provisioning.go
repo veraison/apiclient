@@ -40,8 +40,7 @@ func (cfg *SubmitConfig) SetDeleteSession(session bool) {
 
 // Run implements the endorsement submission API.  If the session does not
 // complete synchronously, this call will block until either the session state
-// moves out of the processing state, or the MaxAttempts*PollPeriod threshold is
-// hit.
+// moves out of the processing state or the client attempt limit is reached.
 func (cfg SubmitConfig) Run(endorsement []byte, mediaType string) error {
 	if err := cfg.check(); err != nil {
 		return err
@@ -121,7 +120,8 @@ func (cfg SubmitConfig) Run(endorsement []byte, mediaType string) error {
 func (cfg SubmitConfig) pollForSubmissionCompletion(uri string) error {
 	client := &cfg.client.HTTPClient
 
-	for attempt := 1; attempt < common.MaxAttempts; attempt++ {
+	period, maxAttempts := cfg.client.PollingSettings()
+	for attempt := 1; attempt < maxAttempts; attempt++ {
 		res, err := client.Get(uri)
 		if err != nil {
 			return fmt.Errorf("session resource fetch failed: %w", err)
@@ -146,7 +146,9 @@ func (cfg SubmitConfig) pollForSubmissionCompletion(uri string) error {
 			}
 			return errors.New(s)
 		case common.APIStatusProcessing:
-			time.Sleep(common.PollPeriod)
+			if attempt+1 < maxAttempts {
+				time.Sleep(period)
+			}
 		default:
 			return fmt.Errorf("unexpected session state %q in 200 response", j.Status)
 		}

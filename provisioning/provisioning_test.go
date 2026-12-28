@@ -5,7 +5,9 @@ package provisioning
 
 import (
 	"net/http"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -403,4 +405,25 @@ func TestSubmitConfig_SetDeleteSession(t *testing.T) {
 
 	cfg.SetDeleteSession(true)
 	assert.True(t, cfg.DeleteSession)
+}
+
+func TestCustomPollingSettings(t *testing.T) {
+	var calls atomic.Int32
+	client, teardown := common.NewTestingHTTPClient(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", sessionMediaType)
+		body := `{"status":"processing"}`
+		if calls.Add(1) == 2 {
+			body = `{"status":"success"}`
+		}
+		_, err := w.Write([]byte(body))
+		assert.NoError(t, err)
+	}))
+	defer teardown()
+	client.MaxAttempts = 3
+	client.PollPeriod = time.Millisecond
+
+	cfg := SubmitConfig{}
+	require.NoError(t, cfg.SetClient(client))
+	require.NoError(t, cfg.pollForSubmissionCompletion(testSessionURI))
+	assert.Equal(t, int32(2), calls.Load())
 }

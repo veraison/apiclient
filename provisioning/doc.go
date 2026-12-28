@@ -5,6 +5,11 @@
 Package apiclient/provisioning implements the interaction model described in
 https://github.com/veraison/veraison/tree/main/docs/api/endorsement-provisioning
 
+For asynchronous sessions, set PollPeriod and MaxAttempts on the common.Client
+before supplying it to the configuration. MaxAttempts includes the initial
+submission (default 2); the first poll is immediate and subsequent polls are
+separated by PollPeriod (default one second).
+
 # Submit
 
 The whole API client exchange is handled via a single invocation of the Run()
